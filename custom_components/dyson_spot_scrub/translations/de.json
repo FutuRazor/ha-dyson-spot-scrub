@@ -175,6 +175,43 @@
         }
       }
     },
+    "clean_zones": {
+      "name": "Mehrere Zonen reinigen (experimentell)",
+      "description": "Sendet einen Auftrag für mindestens zwei Rechtecke auf der aktiven Karte mit gemeinsamen Einstellungen. Nur für den Spot+Scrub AI (RB05). Ob der Roboter alle Zonen reinigt und in welcher Reihenfolge, ist noch offen.",
+      "fields": {
+        "entity_id": {
+          "name": "Dyson-Saugroboter"
+        },
+        "map_id": {
+          "name": "Karten-ID",
+          "description": "ID der aktiven Karte, vom Saugroboter oder vom kalibrierten Kamerabild. Bei einer anderen aktiven Karte wird der Start abgelehnt."
+        },
+        "rectangles": {
+          "name": "Rechtecke",
+          "description": "Jedes Rechteck als [x_min, y_min, x_max, y_max] in Roboterkoordinaten (Meter) eintragen. Prüfe vor dem Start alle Bereiche."
+        },
+        "cleaning_strategy": {
+          "name": "Saugleistung",
+          "description": "Standard: auto."
+        },
+        "clean_type": {
+          "name": "Reinigungsmodus",
+          "description": "Standard: vacuum (nur saugen)."
+        },
+        "water_level": {
+          "name": "Wassermenge",
+          "description": "Standard: low. Nur für Modi mit Wischen relevant."
+        },
+        "mop_passes": {
+          "name": "Wischdurchgänge",
+          "description": "Für den ersten Test 1 wählen."
+        },
+        "dry_passes": {
+          "name": "Saugdurchgänge",
+          "description": "Für den ersten Test 1 wählen."
+        }
+      }
+    },
     "clean_whole_home": {
       "name": "Ganzes Zuhause reinigen",
       "description": "Experimentell. Startet dieselbe Reinigung wie die Taste am Roboter. Es ist noch nicht bestätigt, ob dabei jeder Raum mit seinen gespeicherten Einstellungen gereinigt oder die letzte Reinigung des Roboters wiederholt wird. Raumeinstellungen werden nicht geändert. Vorerst nur für den Spot+Scrub AI.",

@@ -184,6 +184,78 @@ clean_zone:
           step: 1
           mode: box
 
+clean_zones:
+  name: Clean multiple zones (experimental)
+  description: Send one request for at least two rectangles on the active map with shared settings. Spot+Scrub AI (RB05) only. Coverage and order are unverified.
+  fields:
+    entity_id:
+      name: Dyson vacuum
+      required: true
+      selector:
+        entity:
+          integration: dyson_spot_scrub
+          domain: vacuum
+    map_id:
+      name: Map ID
+      description: Active map ID from the vacuum or calibrated camera image. A different active map rejects the start.
+      required: true
+      selector:
+        text:
+    rectangles:
+      name: Rectangles
+      description: List of [x_min, y_min, x_max, y_max] rectangles in robot coordinates (metres). Verify each area before starting.
+      required: true
+      selector:
+        object:
+    cleaning_strategy:
+      name: Vacuum power
+      description: Defaults to auto.
+      selector:
+        select:
+          options:
+            - auto
+            - boost
+            - quiet
+            - quick
+    clean_type:
+      name: Cleaning mode
+      description: Defaults to vacuum.
+      selector:
+        select:
+          options:
+            - vacuum
+            - vacuumAndMop
+            - mop
+            - vacuumThenMop
+    water_level:
+      name: Water level
+      description: Defaults to low. Only relevant for modes that mop.
+      selector:
+        select:
+          options:
+            - veryLow
+            - low
+            - medium
+            - high
+    mop_passes:
+      name: Mop passes
+      description: Use 1 for the first test.
+      selector:
+        number:
+          min: 1
+          max: 2
+          step: 1
+          mode: box
+    dry_passes:
+      name: Vacuum passes
+      description: Use 1 for the first test.
+      selector:
+        number:
+          min: 1
+          max: 2
+          step: 1
+          mode: box
+
 clean_whole_home:
   name: Clean whole home
   description: Experimental. Start the same clean as pressing the button on the robot. It isn't confirmed yet whether this cleans every room with its saved settings or repeats the robot's last clean. Room settings are not changed. Spot+Scrub AI only for now.

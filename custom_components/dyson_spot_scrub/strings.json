@@ -175,6 +175,43 @@
         }
       }
     },
+    "clean_zones": {
+      "name": "Clean multiple zones (experimental)",
+      "description": "Send one request for at least two rectangles on the active map with shared settings. Spot+Scrub AI (RB05) only. Coverage and order are unverified.",
+      "fields": {
+        "entity_id": {
+          "name": "Dyson vacuum"
+        },
+        "map_id": {
+          "name": "Map ID",
+          "description": "Active map ID from the vacuum or calibrated camera image. A different active map rejects the start."
+        },
+        "rectangles": {
+          "name": "Rectangles",
+          "description": "List of [x_min, y_min, x_max, y_max] rectangles in robot coordinates (metres). Verify each area before starting."
+        },
+        "cleaning_strategy": {
+          "name": "Vacuum power",
+          "description": "Defaults to auto."
+        },
+        "clean_type": {
+          "name": "Cleaning mode",
+          "description": "Defaults to vacuum."
+        },
+        "water_level": {
+          "name": "Water level",
+          "description": "Defaults to low. Only relevant for modes that mop."
+        },
+        "mop_passes": {
+          "name": "Mop passes",
+          "description": "Use 1 for the first test."
+        },
+        "dry_passes": {
+          "name": "Vacuum passes",
+          "description": "Use 1 for the first test."
+        }
+      }
+    },
     "clean_whole_home": {
       "name": "Clean whole home",
       "description": "Experimental. Start the same clean as pressing the button on the robot. It isn't confirmed yet whether this cleans every room with its saved settings or repeats the robot's last clean. Room settings are not changed. Spot+Scrub AI only for now.",

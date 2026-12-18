@@ -175,6 +175,43 @@
         }
       }
     },
+    "clean_zones": {
+      "name": "Nettoyer plusieurs zones (expérimental)",
+      "description": "Envoie une seule demande pour au moins deux rectangles de la carte active avec des réglages communs. Spot+Scrub AI (RB05) uniquement. Le nettoyage de toutes les zones et leur ordre restent à vérifier.",
+      "fields": {
+        "entity_id": {
+          "name": "Aspirateur Dyson"
+        },
+        "map_id": {
+          "name": "Identifiant de la carte",
+          "description": "Identifiant de la carte active, pris sur l'aspirateur ou sur l'image calibrée de la caméra. Si une autre carte est active, le lancement est refusé."
+        },
+        "rectangles": {
+          "name": "Rectangles",
+          "description": "Liste de rectangles [x_min, y_min, x_max, y_max] en coordonnées du robot (mètres). Vérifiez chaque zone avant de lancer le nettoyage."
+        },
+        "cleaning_strategy": {
+          "name": "Puissance d'aspiration",
+          "description": "Par défaut : auto."
+        },
+        "clean_type": {
+          "name": "Mode de nettoyage",
+          "description": "Par défaut : vacuum (aspiration seule)."
+        },
+        "water_level": {
+          "name": "Niveau d'eau",
+          "description": "Par défaut : low. Utile seulement pour les modes avec lavage."
+        },
+        "mop_passes": {
+          "name": "Passages de lavage",
+          "description": "Choisissez 1 pour le premier essai."
+        },
+        "dry_passes": {
+          "name": "Passages d'aspiration",
+          "description": "Choisissez 1 pour le premier essai."
+        }
+      }
+    },
     "clean_whole_home": {
       "name": "Nettoyer toute la maison",
       "description": "Expérimental. Lance le même nettoyage que le bouton du robot. Il n'est pas encore confirmé si chaque pièce est nettoyée avec ses réglages enregistrés, ou si le dernier nettoyage du robot est répété. Les réglages des pièces ne sont pas modifiés. Pour l'instant uniquement pour le Spot+Scrub AI.",

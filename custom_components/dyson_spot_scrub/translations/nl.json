@@ -175,6 +175,43 @@
         }
       }
     },
+    "clean_zones": {
+      "name": "Meerdere zones schoonmaken (experimenteel)",
+      "description": "Verstuurt één opdracht voor minstens twee rechthoeken op de actieve kaart met dezelfde instellingen. Alleen voor de Spot+Scrub AI (RB05). Of de robot alle zones schoonmaakt en in welke volgorde is nog onbekend.",
+      "fields": {
+        "entity_id": {
+          "name": "Dyson-stofzuiger"
+        },
+        "map_id": {
+          "name": "Kaart-ID",
+          "description": "ID van de actieve kaart, van de stofzuiger of de gekalibreerde camerafoto. Bij een andere actieve kaart wordt de start geweigerd."
+        },
+        "rectangles": {
+          "name": "Rechthoeken",
+          "description": "Lijst van rechthoeken [x_min, y_min, x_max, y_max] in robotcoördinaten (meters). Controleer elk gebied voordat je start."
+        },
+        "cleaning_strategy": {
+          "name": "Zuigkracht",
+          "description": "Standaard auto."
+        },
+        "clean_type": {
+          "name": "Schoonmaakmodus",
+          "description": "Standaard vacuum (alleen stofzuigen)."
+        },
+        "water_level": {
+          "name": "Waterniveau",
+          "description": "Standaard low. Alleen van belang voor modi waarin gedweild wordt."
+        },
+        "mop_passes": {
+          "name": "Dweilrondes",
+          "description": "Kies 1 voor de eerste test."
+        },
+        "dry_passes": {
+          "name": "Stofzuigrondes",
+          "description": "Kies 1 voor de eerste test."
+        }
+      }
+    },
     "clean_whole_home": {
       "name": "Hele huis schoonmaken",
       "description": "Experimenteel. Start dezelfde schoonmaakbeurt als de knop op de robot. Het is nog niet bevestigd of daarbij elke kamer met haar opgeslagen instellingen wordt schoongemaakt, of dat de laatste beurt van de robot wordt herhaald. Kamerinstellingen worden niet gewijzigd. Voorlopig alleen voor de Spot+Scrub AI.",

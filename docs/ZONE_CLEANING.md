@@ -55,6 +55,49 @@ Action completion means the local MQTT client accepted the command. It does not
 prove the robot accepted the zone or started. There is no automatic retry and no
 optimistic change to the vacuum state.
 
+## Experimental multi-zone test (RB05)
+
+`dyson_spot_scrub.clean_zones` sends **one** `spotZoneConfigured` START for
+two or more rectangles on the same active map. Use the existing `clean_zone`
+action for one rectangle. The experiment tests whether Dyson's cloud and the
+robot honour multiple entries. Coverage, execution order and the device limit
+are unknown. There is no queue, automatic retry or fallback to individual jobs.
+
+In the planner, copy the `rectangle` arrays from two separate YAML previews
+on the same map. Choose small, reachable, non-overlapping areas with a gap.
+In Home Assistant, open **Developer tools → Actions** and switch to YAML.
+Replace the example entity, map ID and **both** example rectangles before running.
+
+```yaml
+action: dyson_spot_scrub.clean_zones
+data:
+  entity_id: vacuum.my_robot
+  map_id: "123"
+  rectangles:
+    - [2.5, -1.0, 4.0, -0.5]
+    - [-2.0, 0.0, -1.0, 1.0]
+  clean_type: vacuum
+  cleaning_strategy: auto
+  water_level: low
+  mop_passes: 1
+  dry_passes: 1
+```
+
+All rectangles use the single-zone coordinate format and share one set of
+options. An invalid rectangle rejects the entire request before any dock action.
+The integration assigns string IDs `"1"`, `"2"`, … in input order. Normal model,
+map, readiness and sequence checks still apply.
+
+1. Enable integration debug logging and run the action once from a ready robot.
+2. Look for `Sending experimental spotZoneConfigured START with 2 rectangles`.
+   If a cloud-generated `service.set_areas_start` is visible, check whether it
+   contains both areas. Do not send a second command.
+3. Check actual cleaning passes in both areas and whether the robot returns to
+   the dock between them. Crossing an area in transit does not count. A successful
+   service call only confirms local submission.
+4. If both areas were cleaned, wait for readiness and reverse their order in a
+   separate test. Redact personal details before sharing logs.
+
 ## Camera calibration for the card
 
 The floor-map camera exposes `map_calibration` after successfully rendering a

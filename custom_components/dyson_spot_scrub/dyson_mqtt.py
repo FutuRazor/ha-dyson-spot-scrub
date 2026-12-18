@@ -35,7 +35,7 @@ import paho.mqtt.client as mqtt
 
 from .const import (DOCK_BUSY_STATES, FAULT_CODE_INFORMATIONAL, MQTT_PREFIX_PATTERN,
                     MOP_CONSUMABLES, MOP_STATE_FIELDS)
-from .zone_cleaning import (validate_zone_strategy, rectangle_points, validate_map_id,
+from .zone_cleaning import (validate_zone_strategy, spot_zone_entries, validate_map_id,
                             validate_zone_mode, validate_zone_water, validate_zone_passes)
 from .schedules import ADD_ORDER, DEL_ORDER, GET_ORDER, ORDER_METHODS
 from .maps import map_catalogue, map_id as saved_map_id
@@ -1352,15 +1352,21 @@ class DysonMqttClient:
 
     def start_zone(self, map_id, rectangle, cleaning_strategy="auto",
                    clean_type="vacuum", water_level="low", mop_passes=1, dry_passes=1) -> bool:
-        """Send one app-style zone start, without changing room preferences.
+        """Keep the original single-rectangle command and its defaults."""
+        return self.start_zones(map_id, [rectangle], cleaning_strategy, clean_type,
+                                water_level, mop_passes, dry_passes)
 
-        Captured 8 November 2026: the cloud translates this legacy START into
-        service.set_areas_start. Sending both would risk a duplicate start.
+    def start_zones(self, map_id, rectangles, cleaning_strategy="auto",
+                    clean_type="vacuum", water_level="low", mop_passes=1, dry_passes=1) -> bool:
+        """Send one app-style START. Multiple entries are experimental on RB05.
+
+        For one rectangle, the 8 November 2026 capture shows the cloud translating
+        START into service.set_areas_start. Sending both risks a duplicate start.
         True means local transport acceptance, not robot acknowledgement.
         """
         try:
             map_id = validate_map_id(map_id)
-            points = rectangle_points(rectangle)
+            zones = spot_zone_entries(rectangles)
             cleaning_strategy = validate_zone_strategy(cleaning_strategy)
             clean_type = validate_zone_mode(clean_type)
             water_level = validate_zone_water(water_level)
@@ -1386,12 +1392,15 @@ class DysonMqttClient:
                     if (not self._can_start_new_clean()
                             or str(self.state.get("persistentMapId")) != map_id):
                         return False
+                if len(zones) > 1:
+                    _LOGGER.debug("Sending experimental spotZoneConfigured START with %d rectangles",
+                                  len(zones))
                 return self._publish({
                     "msg": "START", "mode-reason": "RAPP", "time": _now_iso(),
                     "cleaningMode": "spotZoneConfigured",
                     "cleaningProgramme": {
                         "persistentMapId": map_id,
-                        "spotZones": [{"id": "1", "points": points}],
+                        "spotZones": zones,
                         "defaultSpotZoneSettings": {
                             "waterLevel": water_level, "cleaningStrategy": cleaning_strategy,
                             "mopPasses": mop_passes, "isUvScanOn": True,

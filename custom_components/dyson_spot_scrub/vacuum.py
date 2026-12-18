@@ -27,8 +27,10 @@ from .const import (
     DEFAULT_MODE,
     FAULT_CODE_MESSAGES,
 )
-from .zone_cleaning import (validate_zone_strategy, rectangle_points, validate_map_id,
-                            validate_zone_mode, validate_zone_water, validate_zone_passes)
+from .zone_cleaning import (
+    rectangle_points, spot_zone_entries, validate_map_id, validate_zone_mode,
+    validate_zone_passes, validate_zone_strategy, validate_zone_water,
+)
 from .coordinator import DysonCoordinator
 from .entity_helpers import device_info, has_mop
 from .dyson_mqtt import (
@@ -248,9 +250,12 @@ async def async_setup_entry(
             schema=_START_ROOMS_WITH_SETTINGS_SCHEMA,
         )
 
-    if not hass.services.has_service(DOMAIN, "clean_zone"):
+    def _register_zone_service(name: str, *, multiple: bool) -> None:
+        if hass.services.has_service(DOMAIN, name):
+            return
+        field = "rectangles" if multiple else "rectangle"
 
-        async def _handle_clean_zone(call: ServiceCall) -> None:
+        async def _handle_zone_start(call: ServiceCall) -> None:
             coordinator = _get_target_coordinator(call)
             if not coordinator.mqtt.supports_zone_clean:
                 raise HomeAssistantError(
@@ -261,7 +266,13 @@ async def async_setup_entry(
             _require_start_ready(coordinator)
             try:
                 map_id = validate_map_id(call.data["map_id"])
-                rectangle_points(call.data["rectangle"])
+                selection = call.data[field]
+                if multiple:
+                    if not isinstance(selection, list) or len(selection) < 2:
+                        raise ValueError("Provide at least two rectangles for clean_zones")
+                    spot_zone_entries(selection)
+                else:
+                    rectangle_points(selection)
                 strategy = validate_zone_strategy(call.data.get("cleaning_strategy", "auto"))
                 mode = validate_zone_mode(call.data.get("clean_type", "vacuum"))
                 water = validate_zone_water(call.data.get("water_level", "low"))
@@ -272,17 +283,17 @@ async def async_setup_entry(
             if str(coordinator.mqtt.state.get("persistentMapId")) != map_id:
                 raise HomeAssistantError("The selected map is no longer the robot's active map")
             started = await hass.async_add_executor_job(
-                coordinator.mqtt.start_zone, map_id, call.data["rectangle"], strategy,
-                mode, water, mop_passes, dry_passes)
+                coordinator.mqtt.start_zones if multiple else coordinator.mqtt.start_zone,
+                map_id, selection, strategy, mode, water, mop_passes, dry_passes)
             if not started:
                 raise HomeAssistantError("Could not send the zone start; check robot readiness and map")
 
         hass.services.async_register(
-            DOMAIN, "clean_zone", _handle_clean_zone,
+            DOMAIN, name, _handle_zone_start,
             schema=vol.Schema({
                 vol.Required(ATTR_ENTITY_ID): _CARD_ENTITY_SCHEMA,
                 vol.Required("map_id"): vol.Any(str, int),
-                vol.Required("rectangle"): list,
+                vol.Required(field): list,
                 vol.Optional("cleaning_strategy"): validate_zone_strategy,
                 vol.Optional("clean_type"): validate_zone_mode,
                 vol.Optional("water_level"): validate_zone_water,
@@ -291,6 +302,8 @@ async def async_setup_entry(
             }),
         )
 
+    _register_zone_service("clean_zone", multiple=False)
+    _register_zone_service("clean_zones", multiple=True)
 
     if not hass.services.has_service(DOMAIN, "skip_current_room"):
 

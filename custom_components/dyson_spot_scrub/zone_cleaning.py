@@ -1,4 +1,4 @@
-"""Validated, single-rectangle zone cleaning (robot coordinates in metres)."""
+"""Validated rectangular zone cleaning (robot coordinates in metres)."""
 import math
 
 
@@ -14,6 +14,20 @@ def rectangle_points(rectangle):
         raise ValueError("Rectangle must have positive width and height")
     return [{"x": x, "y": y} for x, y in
             ((xmin, ymin), (xmin, ymax), (xmax, ymax), (xmax, ymin))]
+
+
+def spot_zone_entries(rectangles):
+    """Build the whole START list before any dock action or MQTT publish."""
+    if not isinstance(rectangles, (list, tuple)) or not rectangles:
+        raise ValueError("Expected a non-empty list of rectangles")
+    zones = []
+    for index, rectangle in enumerate(rectangles, start=1):
+        try:
+            points = rectangle_points(rectangle)
+        except (ValueError, OverflowError) as exc:
+            raise ValueError(f"Rectangle {index}: {exc}") from exc
+        zones.append({"id": str(index), "points": points})
+    return zones
 
 
 def validate_map_id(value):

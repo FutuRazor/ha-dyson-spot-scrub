@@ -217,6 +217,7 @@ The choice resets to Room settings when Home Assistant restarts. The [Dyson Clea
 | `dyson_spot_scrub.save_room_settings` | Saves several rooms' settings at once, without starting |
 | `dyson_spot_scrub.start_rooms_with_settings` | Starts the given rooms with the given settings (each room keeps its own mode) |
 | `dyson_spot_scrub.clean_zone` | Cleans one rectangle on the map with its own settings (Spot+Scrub AI) |
+| `dyson_spot_scrub.clean_zones` | [Experimental multi-zone test](docs/ZONE_CLEANING.md#experimental-multi-zone-test-rb05) · One request for multiple rectangles with shared settings (RB05). Hardware support unconfirmed. |
 | `dyson_spot_scrub.clean_whole_home` | **Experimental.** Starts the same clean as the button on the robot (Spot+Scrub AI) |
 | `dyson_spot_scrub.cancel_drying` | Stops mop drying |
 | `dyson_spot_scrub.skip_current_room` | Skips the room being cleaned, as the MyDyson app's "Skip current room"; skipping the last room ends the clean (confirmed on the Spot+Scrub AI) |

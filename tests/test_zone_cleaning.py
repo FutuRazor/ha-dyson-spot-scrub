@@ -34,6 +34,54 @@ class ZoneCommandTests(unittest.TestCase):
         })
         self.assertEqual(self.client._cached_preference, before)
 
+    def test_multiple_zones_share_one_start_and_one_settings_block(self):
+        before = deepcopy(self.client._cached_preference)
+        rectangles = [[2.5, -1, 4, -0.5], [-2, 0, -1, 1]]
+        self.assertTrue(self.client.start_zones(
+            "123", rectangles, "quiet", "vacuumAndMop", "high", 2, 1))
+        self.assertEqual(len(self.sent), 1)
+        payload = self.sent[0][1]
+        self.assertEqual(payload["msg"], "START")
+        self.assertEqual(payload["cleaningMode"], "spotZoneConfigured")
+        self.assertEqual(payload["cleaningProgramme"], {
+            "persistentMapId": "123",
+            "spotZones": [
+                {"id": "1", "points": [
+                    {"x": 2.5, "y": -1}, {"x": 2.5, "y": -0.5},
+                    {"x": 4, "y": -0.5}, {"x": 4, "y": -1}]},
+                {"id": "2", "points": [
+                    {"x": -2, "y": 0}, {"x": -2, "y": 1},
+                    {"x": -1, "y": 1}, {"x": -1, "y": 0}]},
+            ],
+            "defaultSpotZoneSettings": {"waterLevel": "high", "cleaningStrategy": "quiet",
+                "mopPasses": 2, "isUvScanOn": True, "cleanType": "vacuumAndMop", "dryPasses": 1},
+        })
+        self.assertEqual(self.client._cached_preference, before)
+
+    def test_invalid_multi_zone_request_never_interrupts_drying(self):
+        self.client.state["dockState"] = "DRYING_MOP"
+        first = [0, 0, 1, 1]
+        for invalid in (None, [], first, [first, None], [first, [0, 1, 2]],
+                        [first, [0, 1, 2, 1]], [first, [False, 0, 1, 1]],
+                        [first, [0, 0, float("nan"), 1]]):
+            with self.subTest(rectangles=invalid):
+                self.assertFalse(self.client.start_zones("123", invalid))
+        self.assertEqual(self.sent, [])
+
+    def test_multi_zone_guards_and_failed_transport_never_retry(self):
+        zones = [[0, 0, 1, 1], [2, 2, 3, 3]]
+        self.assertFalse(self.client.start_zones("456", zones))
+        with self.client._start_lock:
+            self.assertFalse(self.client.start_zones("123", zones))
+        self.client.state["state"] = "FULL_CLEAN_FINISHED"
+        self.assertFalse(self.client.start_zones("123", zones))
+        self.assertEqual(self.sent, [])
+        self.client.state["state"] = "INACTIVE_CHARGING"
+        with patch.object(self.client, "_publish", return_value=False) as send:
+            self.assertFalse(self.client.start_zones("123", zones))
+            send.assert_called_once()
+        self.assertFalse(self.client._start_lock.locked())
+
     def test_pause_resume_follow_reported_job_mode(self):
         for mode in ("spotZoneConfigured", "zoneConfigured", "global", None):
             with self.subTest(mode=mode):
@@ -122,6 +170,42 @@ class ZoneServiceTests(unittest.TestCase):
     setUp = targeting.ServiceTargetingTests.setUp
     robot = targeting.ServiceTargetingTests.robot
     call = targeting.ServiceTargetingTests.call
+
+    def test_multi_zone_service_targets_one_robot_and_passes_shared_options(self):
+        for robot in self.robots.values():
+            robot.mqtt.state["persistentMapId"] = "123"
+            robot.mqtt.start_zones = Mock(return_value=True)
+        zones = [[0, 0, 1, 1], [2, 0, 3, 1]]
+        data = dict(entity_id=["vacuum.robot_two"], map_id=123, rectangles=zones)
+        self.call("clean_zones", **data)
+        start = self.robots["two"].mqtt.start_zones
+        start.assert_called_once_with("123", zones, "auto", "vacuum", "low", 1, 1)
+        self.call("clean_zones", **data, cleaning_strategy="boost", clean_type="mop",
+                  water_level="high", mop_passes=2)
+        start.assert_called_with("123", zones, "boost", "mop", "high", 2, 1)
+        self.robots["one"].mqtt.start_zones.assert_not_called()
+
+    def test_multi_zone_preflight_rejects_bad_requests_before_dispatch(self):
+        robot = self.robots["two"]
+        robot.mqtt.state["persistentMapId"] = "123"
+        robot.mqtt.start_zones = Mock(return_value=True)
+        a, b = [0, 0, 1, 1], [2, 0, 3, 1]
+        data = dict(entity_id=["vacuum.robot_two"], map_id="123", rectangles=[a, b])
+        for overrides in (dict(rectangles=[]), dict(rectangles=[a]), dict(rectangles=a),
+                          dict(map_id="456"), dict(clean_type="invalid"),
+                          dict(entity_id=["vacuum.robot_one", "vacuum.robot_two"])):
+            with self.subTest(overrides=overrides), self.assertRaises(self.HAError):
+                self.call("clean_zones", **(data | overrides))
+        with self.assertRaisesRegex(self.HAError, "Rectangle 2"):
+            self.call("clean_zones", **(data | {"rectangles": [a, [0, 1, 2, 1]]}))
+        robot.sequence_running = True
+        with self.assertRaisesRegex(self.HAError, "sequence running"):
+            self.call("clean_zones", **data)
+        robot.sequence_running = False
+        robot.mqtt.supports_zone_clean = False
+        with self.assertRaisesRegex(self.HAError, "isn't confirmed"):
+            self.call("clean_zones", **data)
+        robot.mqtt.start_zones.assert_not_called()
 
     def test_explicit_target_and_map_validation(self):
         for robot in self.robots.values():
