@@ -71,7 +71,11 @@ class ServiceTargetingTests(unittest.TestCase):
         sys.modules.pop("targeting_pkg.vacuum", None)
         self.vacuum = importlib.import_module("targeting_pkg.vacuum")
         self.robots = {"one": self.robot(), "two": self.robot()}
-        self.services, self.tasks = {}, []
+        self.services, self.schemas, self.tasks = {}, {}, []
+
+        def register(domain, name, handler, **kwargs):
+            self.services[name] = handler
+            self.schemas[name] = kwargs.get("schema")
 
         async def executor(fn, *args):
             return fn(*args)
@@ -82,8 +86,7 @@ class ServiceTargetingTests(unittest.TestCase):
             async_create_task=lambda coro: self.tasks.append(coro),
             services=SimpleNamespace(
                 has_service=lambda domain, name: name in self.services,
-                async_register=lambda domain, name, handler, **kw: self.services.update(
-                    {name: handler})))
+                async_register=register))
         entry = SimpleNamespace(entry_id="one", data={"serial": "S1", "device_name": "Robot"})
         asyncio.run(self.vacuum.async_setup_entry(self.hass, entry, lambda entities: None))
         self.addCleanup(lambda: [coro.close() for coro in self.tasks])

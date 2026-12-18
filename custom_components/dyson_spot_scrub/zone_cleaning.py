@@ -66,3 +66,41 @@ def validate_zone_passes(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value not in (1, 2):
         raise ValueError("Zone passes must be 1 or 2")
     return int(value)
+
+
+_ZONE_OPTIONS = {
+    "cleaning_strategy": ("cleaningStrategy", validate_zone_strategy),
+    "clean_type": ("cleanType", validate_zone_mode),
+    "water_level": ("waterLevel", validate_zone_water),
+    "mop_passes": ("mopPasses", validate_zone_passes),
+    "dry_passes": ("dryPasses", validate_zone_passes),
+}
+
+
+def zone_setting_overrides(zone_settings, count):
+    """Validate partial HA settings and map them to Dyson fields by rectangle ID."""
+    if not isinstance(zone_settings, dict):
+        raise ValueError("zone_settings must be an object keyed by rectangle number")
+    if not zone_settings:
+        return {}
+    valid_ids = {str(i) for i in range(1, count + 1)}
+    overrides = {}
+    for key, options in zone_settings.items():
+        # YAML can supply an unquoted integer or a quoted string for the same ID.
+        zone_id = str(key)
+        if not isinstance(key, (str, int)) or zone_id not in valid_ids:
+            raise ValueError(f"zone_settings keys must be rectangle numbers from 1 to {count}")
+        if zone_id in overrides:
+            raise ValueError(f"Duplicate settings for rectangle {zone_id}")
+        if not isinstance(options, dict):
+            raise ValueError(f"Rectangle {zone_id}: expected a settings object")
+        overrides[zone_id] = {}
+        for field, value in options.items():
+            if field not in _ZONE_OPTIONS:
+                raise ValueError(f"Rectangle {zone_id}: unknown setting {field}")
+            wire_key, validate = _ZONE_OPTIONS[field]
+            try:
+                overrides[zone_id][wire_key] = validate(value)
+            except ValueError as exc:
+                raise ValueError(f"Rectangle {zone_id}, {field}: {exc}") from exc
+    return overrides

@@ -59,9 +59,10 @@ optimistic change to the vacuum state.
 
 `dyson_spot_scrub.clean_zones` sends **one** `spotZoneConfigured` START for
 two or more rectangles on the same active map. Use the existing `clean_zone`
-action for one rectangle. The experiment tests whether Dyson's cloud and the
-robot honour multiple entries. Coverage, execution order and the device limit
-are unknown. There is no queue, automatic retry or fallback to individual jobs.
+action for one rectangle. In vacuum-only tests on one RB05, the robot cleaned
+two rectangles in order and started cleaning the third rectangle in another
+run before a manual return to the dock. The maximum number of rectangles is
+unknown. There is no queue, automatic retry or fallback to individual jobs.
 
 In the planner, copy the `rectangle` arrays from two separate YAML previews
 on the same map. Choose small, reachable, non-overlapping areas with a gap.
@@ -84,7 +85,7 @@ data:
 ```
 
 All rectangles use the single-zone coordinate format and share one set of
-options. An invalid rectangle rejects the entire request before any dock action.
+options by default. An invalid rectangle rejects the entire request before any dock action.
 The integration assigns string IDs `"1"`, `"2"`, … in input order. Normal model,
 map, readiness and sequence checks still apply.
 
@@ -97,6 +98,52 @@ map, readiness and sequence checks still apply.
    service call only confirms local submission.
 4. If both areas were cleaned, wait for readiness and reverse their order in a
    separate test. Redact personal details before sharing logs.
+
+### Experimental settings per rectangle
+
+Only `clean_zones` accepts `zone_settings`. Keys refer to positions in
+`rectangles`, starting at 1. Renumber them if you change the list order.
+Use any subset of `cleaning_strategy`, `clean_type`, `water_level`, `mop_passes`
+and `dry_passes` with the same values as the shared options above.
+An unknown field, invalid value, duplicate rectangle number or number outside
+the list stops the entire request before any dock action or MQTT message.
+
+With `zone_settings` omitted or empty, the START message is unchanged.
+With entries present, the integration keeps `defaultSpotZoneSettings` and adds
+a complete `settings` object to each entry of `spotZones`. Each rectangle
+inherits its unspecified values from the shared settings. Dyson may ignore
+the nested objects or reject the request. Choose shared settings that are
+suitable for **every** rectangle, even if Dyson ignores all overrides.
+
+For a vacuum-only test, replace the example entity, map and all three
+rectangles with known values. Use the same three rectangles without
+`zone_settings` for a comparison.
+
+```yaml
+action: dyson_spot_scrub.clean_zones
+data:
+  entity_id: vacuum.my_robot
+  map_id: "123"
+  rectangles:
+    - [0, 0, 1, 1]
+    - [2, 0, 3, 1]
+    - [4, 0, 5, 1]
+  clean_type: vacuum
+  cleaning_strategy: auto
+  zone_settings:
+    "1":
+      cleaning_strategy: quiet
+    "2":
+      cleaning_strategy: boost
+    "3":
+      cleaning_strategy: quiet
+```
+
+In the debug log, compare `Experimental spotZones[].settings` and the
+outgoing START with the cloud-generated `service.set_areas_start`.
+Check for a change in the power settings sent to the robot and listen for
+quiet, boost, then quiet during actual cleaning passes. The outgoing message
+alone only verifies what Home Assistant asked for.
 
 ## Camera calibration for the card
 

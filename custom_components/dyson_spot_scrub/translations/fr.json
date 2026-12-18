@@ -177,7 +177,7 @@
     },
     "clean_zones": {
       "name": "Nettoyer plusieurs zones (expérimental)",
-      "description": "Envoie une seule demande pour au moins deux rectangles de la carte active avec des réglages communs. Spot+Scrub AI (RB05) uniquement. Le nettoyage de toutes les zones et leur ordre restent à vérifier.",
+      "description": "Envoie une seule demande pour au moins deux rectangles de la carte active. Spot+Scrub AI (RB05) uniquement. Dyson peut ignorer les réglages individuels ou refuser la demande.",
       "fields": {
         "entity_id": {
           "name": "Aspirateur Dyson"
@@ -189,6 +189,10 @@
         "rectangles": {
           "name": "Rectangles",
           "description": "Liste de rectangles [x_min, y_min, x_max, y_max] en coordonnées du robot (mètres). Vérifiez chaque zone avant de lancer le nettoyage."
+        },
+        "zone_settings": {
+          "name": "Réglages par rectangle (expérimental)",
+          "description": "Numérotez les rectangles à partir de 1. Pour chacun, vous pouvez définir cleaning_strategy, clean_type, water_level, mop_passes ou dry_passes. Les autres valeurs proviennent des réglages communs."
         },
         "cleaning_strategy": {
           "name": "Puissance d'aspiration",

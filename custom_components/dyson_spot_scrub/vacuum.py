@@ -29,7 +29,7 @@ from .const import (
 )
 from .zone_cleaning import (
     rectangle_points, spot_zone_entries, validate_map_id, validate_zone_mode,
-    validate_zone_passes, validate_zone_strategy, validate_zone_water,
+    validate_zone_passes, validate_zone_strategy, validate_zone_water, zone_setting_overrides,
 )
 from .coordinator import DysonCoordinator
 from .entity_helpers import device_info, has_mop
@@ -267,10 +267,13 @@ async def async_setup_entry(
             try:
                 map_id = validate_map_id(call.data["map_id"])
                 selection = call.data[field]
+                zone_settings = None
                 if multiple:
                     if not isinstance(selection, list) or len(selection) < 2:
                         raise ValueError("Provide at least two rectangles for clean_zones")
                     spot_zone_entries(selection)
+                    zone_settings = call.data.get("zone_settings", {})
+                    zone_setting_overrides(zone_settings, len(selection))
                 else:
                     rectangle_points(selection)
                 strategy = validate_zone_strategy(call.data.get("cleaning_strategy", "auto"))
@@ -282,25 +285,27 @@ async def async_setup_entry(
                 raise HomeAssistantError(str(exc)) from exc
             if str(coordinator.mqtt.state.get("persistentMapId")) != map_id:
                 raise HomeAssistantError("The selected map is no longer the robot's active map")
-            started = await hass.async_add_executor_job(
-                coordinator.mqtt.start_zones if multiple else coordinator.mqtt.start_zone,
-                map_id, selection, strategy, mode, water, mop_passes, dry_passes)
+            start = coordinator.mqtt.start_zones if multiple else coordinator.mqtt.start_zone
+            args: tuple[Any, ...] = (map_id, selection, strategy, mode, water, mop_passes, dry_passes)
+            if zone_settings:
+                args += (zone_settings,)
+            started = await hass.async_add_executor_job(start, *args)
             if not started:
                 raise HomeAssistantError("Could not send the zone start; check robot readiness and map")
 
-        hass.services.async_register(
-            DOMAIN, name, _handle_zone_start,
-            schema=vol.Schema({
-                vol.Required(ATTR_ENTITY_ID): _CARD_ENTITY_SCHEMA,
-                vol.Required("map_id"): vol.Any(str, int),
-                vol.Required(field): list,
-                vol.Optional("cleaning_strategy"): validate_zone_strategy,
-                vol.Optional("clean_type"): validate_zone_mode,
-                vol.Optional("water_level"): validate_zone_water,
-                vol.Optional("mop_passes"): validate_zone_passes,
-                vol.Optional("dry_passes"): validate_zone_passes,
-            }),
-        )
+        schema = {
+            vol.Required(ATTR_ENTITY_ID): _CARD_ENTITY_SCHEMA,
+            vol.Required("map_id"): vol.Any(str, int),
+            vol.Required(field): list,
+            vol.Optional("cleaning_strategy"): validate_zone_strategy,
+            vol.Optional("clean_type"): validate_zone_mode,
+            vol.Optional("water_level"): validate_zone_water,
+            vol.Optional("mop_passes"): validate_zone_passes,
+            vol.Optional("dry_passes"): validate_zone_passes,
+        }
+        if multiple:
+            schema[vol.Optional("zone_settings")] = dict
+        hass.services.async_register(DOMAIN, name, _handle_zone_start, schema=vol.Schema(schema))
 
     _register_zone_service("clean_zone", multiple=False)
     _register_zone_service("clean_zones", multiple=True)

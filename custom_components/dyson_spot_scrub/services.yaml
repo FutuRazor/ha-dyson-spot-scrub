@@ -186,7 +186,7 @@ clean_zone:
 
 clean_zones:
   name: Clean multiple zones (experimental)
-  description: Send one request for at least two rectangles on the active map with shared settings. Spot+Scrub AI (RB05) only. Coverage and order are unverified.
+  description: Send one request for two or more rectangles on the active map. Spot+Scrub AI (RB05) only. Dyson may ignore individual settings or reject the request.
   fields:
     entity_id:
       name: Dyson vacuum
@@ -205,6 +205,13 @@ clean_zones:
       name: Rectangles
       description: List of [x_min, y_min, x_max, y_max] rectangles in robot coordinates (metres). Verify each area before starting.
       required: true
+      selector:
+        object:
+    zone_settings:
+      name: Settings per rectangle (experimental)
+      description: Use rectangle numbers starting at 1. Each entry can override cleaning_strategy, clean_type, water_level, mop_passes or dry_passes. Other values come from the shared settings.
+      required: false
+      example: '{"1": {"cleaning_strategy": "quiet"}, "2": {"cleaning_strategy": "boost"}}'
       selector:
         object:
     cleaning_strategy:

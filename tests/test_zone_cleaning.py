@@ -7,6 +7,8 @@ import io
 import unittest
 from unittest.mock import Mock, patch
 
+import voluptuous as vol
+
 import test_room_preferences as rooms
 import test_service_targeting as targeting
 import test_map_retention as retention
@@ -57,6 +59,58 @@ class ZoneCommandTests(unittest.TestCase):
                 "mopPasses": 2, "isUvScanOn": True, "cleanType": "vacuumAndMop", "dryPasses": 1},
         })
         self.assertEqual(self.client._cached_preference, before)
+
+    def test_experimental_power_changes_keep_one_start_and_shared_defaults(self):
+        rectangles = [[0, 0, 1, 1], [2, 0, 3, 1], [4, 0, 5, 1]]
+        settings = {"3": {"cleaning_strategy": "quiet"},
+                    "1": {"cleaning_strategy": "quiet"},
+                    "2": {"cleaning_strategy": "boost"}}
+        before = deepcopy((rectangles, settings, self.client._cached_preference))
+        self.assertTrue(self.client.start_zones("123", rectangles, zone_settings=settings))
+        self.assertEqual(len(self.sent), 1)
+        payload = self.sent[0][1]
+        self.assertEqual(payload["msg"], "START")
+        programme = payload["cleaningProgramme"]
+        defaults = dict(waterLevel="low", cleaningStrategy="auto", mopPasses=1,
+                        isUvScanOn=True, cleanType="vacuum", dryPasses=1)
+        self.assertEqual(programme["defaultSpotZoneSettings"], defaults)
+        zones = programme["spotZones"]
+        self.assertEqual([z["id"] for z in zones], ["1", "2", "3"])
+        self.assertEqual([z["settings"] for z in zones], [
+            defaults | {"cleaningStrategy": power} for power in ("quiet", "boost", "quiet")
+        ])
+        self.assertEqual((rectangles, settings, self.client._cached_preference), before)
+
+    def test_sparse_zone_settings_inherit_shared_options_without_leaking(self):
+        rectangles = [[0, 0, 1, 1], [2, 0, 3, 1], [4, 0, 5, 1]]
+        self.assertTrue(self.client.start_zones(
+            "123", rectangles, "quiet", "vacuumAndMop", "medium", 2, 1,
+            zone_settings={2: {"clean_type": "mop", "water_level": "high"},
+                           "3": {"mop_passes": 1, "dry_passes": 2}}))
+        programme = self.sent[0][1]["cleaningProgramme"]
+        defaults = dict(waterLevel="medium", cleaningStrategy="quiet", mopPasses=2,
+                        isUvScanOn=True, cleanType="vacuumAndMop", dryPasses=1)
+        self.assertEqual(programme["defaultSpotZoneSettings"], defaults)
+        self.assertEqual([z["settings"] for z in programme["spotZones"]], [
+            defaults, defaults | {"cleanType": "mop", "waterLevel": "high"},
+            defaults | {"mopPasses": 1, "dryPasses": 2},
+        ])
+        self.assertTrue(self.client.start_zones("123", rectangles, zone_settings={}))
+        for zone in self.sent[-1][1]["cleaningProgramme"]["spotZones"]:
+            self.assertEqual(set(zone), {"id", "points"})
+
+    def test_invalid_zone_settings_never_interrupt_drying_or_publish(self):
+        self.client.state["dockState"] = "DRYING_MOP"
+        rectangles = [[0, 0, 1, 1], [2, 0, 3, 1]]
+        for invalid in ([], False, "quiet", {"0": {}}, {"3": {}}, {"02": {}},
+                        {True: {}}, {1: {}, "1": {}}, {"2": None}, {"1": []},
+                        {"1": {"cleaning_strategy": "quiet"}, "2": {"cleaning_strategy": "max"}},
+                        {"2": {"clean_type": "wash"}}, {"2": {"water_level": "off"}},
+                        {"2": {"mop_passes": True}}, {"2": {"dry_passes": 3}},
+                        {"2": {"isUvScanOn": False}}, {"2": {"points": []}}):
+            with self.subTest(settings=invalid):
+                self.assertFalse(self.client.start_zones("123", rectangles, zone_settings=invalid))
+        self.assertEqual(self.sent, [])
 
     def test_invalid_multi_zone_request_never_interrupts_drying(self):
         self.client.state["dockState"] = "DRYING_MOP"
@@ -185,6 +239,22 @@ class ZoneServiceTests(unittest.TestCase):
         start.assert_called_with("123", zones, "boost", "mop", "high", 2, 1)
         self.robots["one"].mqtt.start_zones.assert_not_called()
 
+    def test_zone_settings_available_only_on_multi_zone_service(self):
+        robot = self.robots["two"]
+        robot.mqtt.state["persistentMapId"] = "123"
+        robot.mqtt.start_zones = Mock(return_value=True)
+        rectangles = [[0, 0, 1, 1], [2, 0, 3, 1]]
+        settings = {"2": {"cleaning_strategy": "boost"}}
+        fields = dict(entity_id="vacuum.robot_two", map_id="123", zone_settings=settings)
+        data = self.schemas["clean_zones"](dict(fields, rectangles=rectangles))
+        self.call("clean_zones", **data)
+        robot.mqtt.start_zones.assert_called_once_with(
+            "123", rectangles, "auto", "vacuum", "low", 1, 1, settings)
+        with self.assertRaises(vol.Invalid):
+            self.schemas["clean_zone"](dict(fields, rectangle=rectangles[0]))
+        with self.assertRaises(vol.Invalid):
+            self.schemas["clean_zones"](dict(data, zone_settings=[]))
+
     def test_multi_zone_preflight_rejects_bad_requests_before_dispatch(self):
         robot = self.robots["two"]
         robot.mqtt.state["persistentMapId"] = "123"
@@ -198,6 +268,10 @@ class ZoneServiceTests(unittest.TestCase):
                 self.call("clean_zones", **(data | overrides))
         with self.assertRaisesRegex(self.HAError, "Rectangle 2"):
             self.call("clean_zones", **(data | {"rectangles": [a, [0, 1, 2, 1]]}))
+        with self.assertRaisesRegex(self.HAError, "Rectangle 2, cleaning_strategy"):
+            self.call("clean_zones", **data, zone_settings={"2": {"cleaning_strategy": "bad"}})
+        with self.assertRaisesRegex(self.HAError, "zone_settings"):
+            self.call("clean_zones", **data, zone_settings={"3": {"water_level": "low"}})
         robot.sequence_running = True
         with self.assertRaisesRegex(self.HAError, "sequence running"):
             self.call("clean_zones", **data)

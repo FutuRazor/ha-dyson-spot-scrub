@@ -177,7 +177,7 @@
     },
     "clean_zones": {
       "name": "Mehrere Zonen reinigen (experimentell)",
-      "description": "Sendet einen Auftrag für mindestens zwei Rechtecke auf der aktiven Karte mit gemeinsamen Einstellungen. Nur für den Spot+Scrub AI (RB05). Ob der Roboter alle Zonen reinigt und in welcher Reihenfolge, ist noch offen.",
+      "description": "Sendet einen Auftrag für mindestens zwei Rechtecke auf der aktiven Karte. Nur für den Spot+Scrub AI (RB05). Dyson könnte individuelle Einstellungen ignorieren oder den Auftrag ablehnen.",
       "fields": {
         "entity_id": {
           "name": "Dyson-Saugroboter"
@@ -189,6 +189,10 @@
         "rectangles": {
           "name": "Rechtecke",
           "description": "Jedes Rechteck als [x_min, y_min, x_max, y_max] in Roboterkoordinaten (Meter) eintragen. Prüfe vor dem Start alle Bereiche."
+        },
+        "zone_settings": {
+          "name": "Einstellungen je Rechteck (experimentell)",
+          "description": "Nummeriere die Rechtecke ab 1. Pro Rechteck kannst du cleaning_strategy, clean_type, water_level, mop_passes oder dry_passes angeben. Für alle übrigen Werte gelten die gemeinsamen Einstellungen."
         },
         "cleaning_strategy": {
           "name": "Saugleistung",

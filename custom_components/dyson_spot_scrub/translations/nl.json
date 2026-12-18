@@ -177,7 +177,7 @@
     },
     "clean_zones": {
       "name": "Meerdere zones schoonmaken (experimenteel)",
-      "description": "Verstuurt één opdracht voor minstens twee rechthoeken op de actieve kaart met dezelfde instellingen. Alleen voor de Spot+Scrub AI (RB05). Of de robot alle zones schoonmaakt en in welke volgorde is nog onbekend.",
+      "description": "Verstuurt één opdracht voor minstens twee rechthoeken op de actieve kaart. Alleen voor de Spot+Scrub AI (RB05). Dyson kan afzonderlijke instellingen negeren of de opdracht weigeren.",
       "fields": {
         "entity_id": {
           "name": "Dyson-stofzuiger"
@@ -189,6 +189,10 @@
         "rectangles": {
           "name": "Rechthoeken",
           "description": "Lijst van rechthoeken [x_min, y_min, x_max, y_max] in robotcoördinaten (meters). Controleer elk gebied voordat je start."
+        },
+        "zone_settings": {
+          "name": "Instellingen per rechthoek (experimenteel)",
+          "description": "Nummer de rechthoeken vanaf 1. Per rechthoek kun je cleaning_strategy, clean_type, water_level, mop_passes of dry_passes aanpassen. Voor de overige waarden gelden de gezamenlijke instellingen."
         },
         "cleaning_strategy": {
           "name": "Zuigkracht",

@@ -35,8 +35,9 @@ import paho.mqtt.client as mqtt
 
 from .const import (DOCK_BUSY_STATES, FAULT_CODE_INFORMATIONAL, MQTT_PREFIX_PATTERN,
                     MOP_CONSUMABLES, MOP_STATE_FIELDS)
-from .zone_cleaning import (validate_zone_strategy, spot_zone_entries, validate_map_id,
-                            validate_zone_mode, validate_zone_water, validate_zone_passes)
+from .zone_cleaning import (spot_zone_entries, validate_map_id, validate_zone_mode,
+                            validate_zone_passes, validate_zone_strategy,
+                            validate_zone_water, zone_setting_overrides)
 from .schedules import ADD_ORDER, DEL_ORDER, GET_ORDER, ORDER_METHODS
 from .maps import map_catalogue, map_id as saved_map_id
 from .station_settings import (DND_FIELD, DND_KEYS, JDM_METHODS, STATE_FIELDS, current_setting,
@@ -1357,7 +1358,8 @@ class DysonMqttClient:
                                 water_level, mop_passes, dry_passes)
 
     def start_zones(self, map_id, rectangles, cleaning_strategy="auto",
-                    clean_type="vacuum", water_level="low", mop_passes=1, dry_passes=1) -> bool:
+                    clean_type="vacuum", water_level="low", mop_passes=1, dry_passes=1,
+                    zone_settings=None) -> bool:
         """Send one app-style START. Multiple entries are experimental on RB05.
 
         For one rectangle, the 8 November 2026 capture shows the cloud translating
@@ -1367,11 +1369,20 @@ class DysonMqttClient:
         try:
             map_id = validate_map_id(map_id)
             zones = spot_zone_entries(rectangles)
-            cleaning_strategy = validate_zone_strategy(cleaning_strategy)
-            clean_type = validate_zone_mode(clean_type)
-            water_level = validate_zone_water(water_level)
-            mop_passes = validate_zone_passes(mop_passes)
-            dry_passes = validate_zone_passes(dry_passes)
+            defaults = {
+                "waterLevel": validate_zone_water(water_level),
+                "cleaningStrategy": validate_zone_strategy(cleaning_strategy),
+                "mopPasses": validate_zone_passes(mop_passes),
+                "isUvScanOn": True,
+                "cleanType": validate_zone_mode(clean_type),
+                "dryPasses": validate_zone_passes(dry_passes),
+            }
+            overrides = (zone_setting_overrides(zone_settings, len(zones))
+                         if zone_settings is not None else {})
+            if overrides:
+                # Experimental: the cloud may ignore or reject this nested field.
+                for zone in zones:
+                    zone["settings"] = defaults | overrides.get(zone["id"], {})
         except (ValueError, OverflowError):
             return False
         if not self.supports_zone_clean:
@@ -1395,17 +1406,16 @@ class DysonMqttClient:
                 if len(zones) > 1:
                     _LOGGER.debug("Sending experimental spotZoneConfigured START with %d rectangles",
                                   len(zones))
+                if overrides:
+                    _LOGGER.debug("Experimental spotZones[].settings in rectangle order: %s",
+                                  [zone["settings"] for zone in zones])
                 return self._publish({
                     "msg": "START", "mode-reason": "RAPP", "time": _now_iso(),
                     "cleaningMode": "spotZoneConfigured",
                     "cleaningProgramme": {
                         "persistentMapId": map_id,
                         "spotZones": zones,
-                        "defaultSpotZoneSettings": {
-                            "waterLevel": water_level, "cleaningStrategy": cleaning_strategy,
-                            "mopPasses": mop_passes, "isUvScanOn": True,
-                            "cleanType": clean_type, "dryPasses": dry_passes,
-                        },
+                        "defaultSpotZoneSettings": defaults,
                     },
                 })
         finally:
